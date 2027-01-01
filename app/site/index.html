@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>AI Chat - CrealityPrint</title>
+    <script>
+        (function() {
+            function getCacheBust() {
+                try {
+                    return new URLSearchParams(window.location.search).get('__cb') || '';
+                } catch (error) {
+                    return '';
+                }
+            }
+
+            var cacheBust = getCacheBust();
+            var suffix = cacheBust ? ('?__cb=' + encodeURIComponent(cacheBust)) : '';
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = './assets/style.C2_ynGn-.css' + suffix;
+            document.head.appendChild(link);
+        })();
+    </script>
+    <script>
+        (function() {
+            if (!window.process) {
+                window.process = { env: { NODE_ENV: 'production' } };
+            } else if (!window.process.env) {
+                window.process.env = { NODE_ENV: 'production' };
+            } else if (!window.process.env.NODE_ENV) {
+                window.process.env.NODE_ENV = 'production';
+            }
+
+            function postBridge(command, data) {
+                var payload = JSON.stringify({ command: command, data: data || {} });
+                try {
+                    if (window.wx && typeof window.wx.postMessage === 'function') {
+                        window.wx.postMessage(payload);
+                        return;
+                    }
+                    if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+                        window.chrome.webview.postMessage(payload);
+                    }
+                } catch (error) {
+                }
+            }
+
+            function normalizeLocaleCandidate(value) {
+                var normalized = String(value || '').trim().replace('_', '-');
+                var lower = normalized.toLowerCase();
+                if (!lower) return '';
+                if (lower === 'zh' || lower.indexOf('zh-cn') === 0 || lower.indexOf('zh-hans') === 0) return 'zh-CN';
+                if (lower === 'en' || lower.indexOf('en-us') === 0 || lower.indexOf('en') === 0) return 'en-US';
+                return '';
+            }
+
+            function getStoredLocale() {
+                try {
+                    return window.localStorage ? window.localStorage.getItem('ai-chat-locale') || '' : '';
+                } catch (error) {
+                    return '';
+                }
+            }
+
+            function getQueryLocale() {
+                try {
+                    var query = new URLSearchParams(window.location.search);
+                    return query.get('lang') || query.get('locale') || '';
+                } catch (error) {
+                    return '';
+                }
+            }
+
+            function getNavigatorLocale() {
+                var nav = typeof navigator !== 'undefined' ? navigator : null;
+                var languages = nav && Array.isArray(nav.languages) ? nav.languages : [nav && nav.language];
+                for (var index = 0; index < languages.length; index += 1) {
+                    if (languages[index]) return languages[index];
+                }
+                return '';
+            }
+
+            function detectFallbackLocale() {
+                var candidates = [
+                    window.__AI_CHAT_LOCALE__,
+                    getQueryLocale(),
+                    getStoredLocale(),
+                    document.documentElement ? document.documentElement.lang : '',
+                    getNavigatorLocale(),
+                    'zh-CN'
+                ];
+                for (var index = 0; index < candidates.length; index += 1) {
+                    var locale = normalizeLocaleCandidate(candidates[index]);
+                    if (locale) return locale;
+                }
+                return 'en-US';
+            }
+
+            function refreshWithCacheBust() {
+                try {
+                    var url = new URL(window.location.href);
+                    url.searchParams.set('__cb', String(Date.now()));
+                    window.location.replace(url.toString());
+                    return;
+                } catch (error) {
+                }
+                window.location.reload();
+            }
+
+            function renderBootstrapFailure(root) {
+                var locale = detectFallbackLocale();
+                var isChinese = locale === 'zh-CN';
+                if (document.documentElement) {
+                    document.documentElement.lang = locale;
+                }
+
+                root.innerHTML = '';
+                var container = document.createElement('div');
+                container.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:24px;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#333;background:#fff;';
+
+                var message = document.createElement('div');
+                message.textContent = isChinese
+                    ? 'AI Chat 页面启动失败，请尝试刷新'
+                    : 'AI Chat failed to start. Please try refreshing.';
+
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = isChinese ? '刷新' : 'Refresh';
+                button.style.cssText = 'margin-top:12px;padding:6px 14px;border:1px solid #d0d5dd;border-radius:4px;background:#fff;color:#222;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;';
+                button.addEventListener('click', refreshWithCacheBust);
+
+                container.appendChild(message);
+                container.appendChild(button);
+                root.appendChild(container);
+            }
+
+            window.__AI_CHAT_BOOTSTRAPPED__ = false;
+
+            window.addEventListener('error', function(event) {
+                postBridge('web_log', {
+                    level: 'error',
+                    timestamp: new Date().toISOString(),
+                    args: [
+                        '[AIChatPage] window.error',
+                        event && event.message ? String(event.message) : 'unknown error',
+                        event && event.filename ? String(event.filename) : '',
+                        event && typeof event.lineno !== 'undefined' ? String(event.lineno) : ''
+                    ]
+                });
+            });
+
+            window.addEventListener('unhandledrejection', function(event) {
+                var reason = event && event.reason;
+                postBridge('web_log', {
+                    level: 'error',
+                    timestamp: new Date().toISOString(),
+                    args: [
+                        '[AIChatPage] unhandledrejection',
+                        reason && reason.message ? String(reason.message) : String(reason || 'unknown rejection')
+                    ]
+                });
+            });
+
+            setTimeout(function() {
+                if (window.__AI_CHAT_BOOTSTRAPPED__) {
+                    return;
+                }
+                postBridge('web_log', {
+                    level: 'error',
+                    timestamp: new Date().toISOString(),
+                    args: ['[AIChatPage] bootstrap timeout', 'Bundle did not mark startup complete within 2000ms.']
+                });
+                var root = document.getElementById('app');
+                if (root && !root.innerHTML) {
+                    renderBootstrapFailure(root);
+                }
+            }, 2000);
+        })();
+    </script>
+    <script src="/local-patch.js"></script>
+</head>
+<body>
+    <div id="app"></div>
+    <script>
+        (function() {
+            function getCacheBust() {
+                try {
+                    return new URLSearchParams(window.location.search).get('__cb') || '';
+                } catch (error) {
+                    return '';
+                }
+            }
+
+            var cacheBust = getCacheBust();
+            var suffix = cacheBust ? ('?__cb=' + encodeURIComponent(cacheBust)) : '';
+            var script = document.createElement('script');
+            script.src = './aichatpage.RelUqcIZ.js' + suffix;
+            document.body.appendChild(script);
+        })();
+    </script>
+</body>
+</html>

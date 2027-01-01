@@ -1,0 +1,9 @@
+{
+  "name": "creality-print-ai-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local AI provider bridge for Creality Print AI assistant",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" }
+}

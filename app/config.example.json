@@ -1,0 +1,9 @@
+{
+  "httpsPort": 443,
+  "settingsPort": 8787,
+  "mqttPort": 1883,
+  "bindHost": "127.0.0.1",
+  "temperature": 0.25,
+  "maxHistoryMessages": 16,
+  "providers": []
+}

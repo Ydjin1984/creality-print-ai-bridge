@@ -1,0 +1,17 @@
+# runtime / user data (never commit)
+config.json
+data/
+logs/
+runtime/
+backup-shortcuts/
+node_modules/
+*.lnk
+*.log
+*.bak
+*.pfx
+.env
+
+# temporary test profiles
+test/
+prof_*/
+.tmp/
