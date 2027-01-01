@@ -76,11 +76,27 @@ try {
   $startBridge = Join-Path $App "start-bridge.ps1"
   if (Test-Path -LiteralPath $startBridge) { & $startBridge }
 
-  # 2) do not open a second instance if Creality Print is already running
+  # 2) do not open a second instance if Creality Print is already running:
+  #    restore and bring its window to the foreground instead
   if (-not $ForceNewInstance) {
-    $running = Get-Process CrealityPrint -ErrorAction SilentlyContinue
-    if ($running) {
-      Log ("Creality Print already running (pid " + ($running | Select-Object -First 1).Id + "); bridge ensured")
+    $running = @(Get-Process CrealityPrint -ErrorAction SilentlyContinue)
+    if ($running.Count -gt 0) {
+      $withWindow = $running | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+      if ($withWindow) {
+        try {
+          if (-not ("CpabWin" -as [type])) {
+            Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class CpabWin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); }'
+          }
+          $h = $withWindow.MainWindowHandle
+          [void][CpabWin]::ShowWindow($h, 9)
+          [void][CpabWin]::SetForegroundWindow($h)
+          Log ("Creality Print already running (pid " + $withWindow.Id + "); window restored; bridge ensured")
+        } catch {
+          Log ("Creality Print already running (pid " + $withWindow.Id + "); window restore failed: " + $_.Exception.Message)
+        }
+      } else {
+        Log ("Creality Print already running (pid " + ($running | Select-Object -First 1).Id + "); no main window; bridge ensured")
+      }
       exit 0
     }
   }
