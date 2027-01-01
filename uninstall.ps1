@@ -35,7 +35,8 @@ if (-not (Test-IsAdmin) -and -not $NoElevate) {
   $self = $PSCommandPath
   if ([string]::IsNullOrEmpty($self)) {
     Write-Host "Run uninstall.ps1 from a file (e.g. from the cloned repository)."
-    exit 1
+    if ($PSCommandPath) { exit 1 }
+    return
   }
   $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ("`"" + $self + "`""))
   foreach ($k in $script:BoundParams.Keys) {
@@ -47,7 +48,8 @@ if (-not (Test-IsAdmin) -and -not $NoElevate) {
   $argList += "-NoElevate"
   $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
   $p = Start-Process -FilePath $ps -Verb RunAs -ArgumentList $argList -Wait -PassThru
-  exit $p.ExitCode
+  if ($PSCommandPath) { exit $p.ExitCode }
+  return
 }
 
 Write-Host "Creality Print AI Bridge - uninstall" -ForegroundColor White
@@ -181,4 +183,5 @@ if (-not $KeepInstallDir -and (Test-Path -LiteralPath $InstallDir)) {
 }
 
 Write-Host "Done."
-exit 0
+if ($PSCommandPath) { exit 0 }
+return

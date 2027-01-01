@@ -76,11 +76,13 @@ function Invoke-SelfElevate {
   Write-Host "Requesting administrator rights (UAC)..."
   $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
   $p = Start-Process -FilePath $ps -Verb RunAs -ArgumentList $argList -Wait -PassThru
-  exit $p.ExitCode
+  if ($PSCommandPath) { exit $p.ExitCode }
+  return $p.ExitCode
 }
 
 if (-not $NoSystem -and -not (Test-IsAdmin) -and -not $NoElevate) {
   Invoke-SelfElevate
+  return
 }
 
 $isAdmin = Test-IsAdmin
@@ -563,11 +565,13 @@ try {
   Write-Host "   3. Write a request in the chat - the agent can control the scene and print settings."
   Write-Host ""
   Write-Host " Re-run this installer after a Creality Print update: your config.json is kept."
-  exit 0
+  if ($PSCommandPath) { exit 0 }
+  return
 } catch {
   Write-Host ""
   Write-Host ("INSTALL FAILED: " + $_.Exception.Message) -ForegroundColor Red
-  exit 1
+  if ($PSCommandPath) { exit 1 }
+  return
 } finally {
   if ($downloadTemp) { try { Remove-Item -LiteralPath $downloadTemp -Recurse -Force -ErrorAction SilentlyContinue } catch {} }
 }
