@@ -81,6 +81,9 @@ try {
 $pids = $pids | Select-Object -Unique
 foreach ($p in $pids) { try { Stop-Process -Id $p -Force -ErrorAction Stop; Write-Host ("stopped bridge pid " + $p) } catch {} }
 if ($pids.Count -gt 0) { Start-Sleep -Milliseconds 500 }
+Get-Process CrealityTray -ErrorAction SilentlyContinue | ForEach-Object {
+  try { Stop-Process -Id $_.Id -Force -ErrorAction Stop; Write-Host "stopped tray helper" } catch {}
+}
 
 # 2) shortcuts
 $sh = New-Object -ComObject WScript.Shell

@@ -62,6 +62,17 @@ function Find-CrealityExe {
   return $null
 }
 
+function Start-Tray([string]$Exe) {
+  try {
+    $trayExe = Join-Path $App "tray\CrealityTray.exe"
+    if (-not (Test-Path -LiteralPath $trayExe)) { return }
+    if (Get-Process CrealityTray -ErrorAction SilentlyContinue) { return }
+    $trayArgs = @()
+    if ($Exe) { $trayArgs += @("--exe", ("`"" + $Exe + "`"")) }
+    Start-Process -FilePath $trayExe -ArgumentList $trayArgs -WorkingDirectory (Split-Path -Parent $trayExe) -WindowStyle Hidden
+  } catch {}
+}
+
 try {
   $exe = Find-CrealityExe
   if ($PrintExe) {
@@ -97,6 +108,7 @@ try {
       } else {
         Log ("Creality Print already running (pid " + ($running | Select-Object -First 1).Id + "); no main window; bridge ensured")
       }
+      Start-Tray $exe
       exit 0
     }
   }
@@ -114,6 +126,8 @@ try {
 
   Log "launching $exe"
   Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe)
+  Start-Sleep -Milliseconds 700
+  Start-Tray $exe
 } catch {
   Log ("ERROR: " + $_.Exception.Message)
   exit 1

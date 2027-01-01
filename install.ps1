@@ -159,6 +159,42 @@ function Copy-AppFiles([string]$SrcRoot, [string]$SrcApp, [string]$Dst) {
   Write-Ok ("files copied to " + $Dst)
 }
 
+# ---------------------------------------------------------------- system tray helper
+function Stop-Tray {
+  Get-Process CrealityTray -ErrorAction SilentlyContinue | ForEach-Object {
+    try { Stop-Process -Id $_.Id -Force -ErrorAction Stop } catch {}
+  }
+  Start-Sleep -Milliseconds 200
+}
+
+function Build-Tray([string]$Dst) {
+  Write-Step "Building system tray helper"
+  $srcDir = Join-Path $Dst "tray"
+  $src = Join-Path $srcDir "CrealityTray.cs"
+  $out = Join-Path $srcDir "CrealityTray.exe"
+  if (-not (Test-Path -LiteralPath $src)) { Write-Info "CrealityTray.cs not found, skipping"; return }
+  $csc = Join-Path $env:SystemRoot "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+  if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:SystemRoot "Microsoft.NET\Framework\v4.0.30319\csc.exe" }
+  if (-not (Test-Path -LiteralPath $csc)) { Write-Warn2 "csc.exe not found - tray helper will not be built"; return }
+  try {
+    $outArg = "/out:" + $out
+    & $csc /nologo /target:winexe /codepage:65001 $outArg /r:System.Windows.Forms.dll /r:System.Drawing.dll $src | Out-Null
+    if (Test-Path -LiteralPath $out) { Write-Ok "system tray helper built (tray\CrealityTray.exe)" }
+    else { Write-Warn2 "system tray helper build failed" }
+  } catch { Write-Warn2 ("tray helper build error: " + $_.Exception.Message) }
+}
+
+function Start-Tray([string]$Dst, [string]$Exe) {
+  try {
+    $trayExe = Join-Path $Dst "tray\CrealityTray.exe"
+    if (-not (Test-Path -LiteralPath $trayExe)) { return }
+    if (Get-Process CrealityTray -ErrorAction SilentlyContinue) { return }
+    $trayArgs = @()
+    if ($Exe) { $trayArgs += @("--exe", ("`"" + $Exe + "`"")) }
+    Start-Process -FilePath $trayExe -ArgumentList $trayArgs -WorkingDirectory (Join-Path $Dst "tray") -WindowStyle Hidden
+  } catch {}
+}
+
 # ---------------------------------------------------------------- node.js
 function Get-NodeVersion([string]$exe) {
   try {
@@ -392,6 +428,18 @@ function Get-UserStartPrograms {
   try { return [Environment]::GetFolderPath("Programs") } catch { return (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") }
 }
 
+function Refresh-ShellIcons {
+  try {
+    $sig = '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int eventId, int flags, IntPtr item1, IntPtr item2);'
+    $type = Add-Type -MemberDefinition $sig -Name CpabShellNotify -Namespace Win32 -PassThru -ErrorAction SilentlyContinue
+    if ($type) { $type::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero) }
+  } catch {}
+  try {
+    $ie = Join-Path $env:SystemRoot "System32\ie4uinit.exe"
+    if (Test-Path -LiteralPath $ie) { Start-Process -FilePath $ie -ArgumentList "-show" -WindowStyle Hidden -Wait -ErrorAction SilentlyContinue }
+  } catch {}
+}
+
 function Set-Shortcuts([string]$Exe) {
   Write-Step "Creating shortcuts"
   $desktop = Get-UserDesktop
@@ -416,6 +464,7 @@ function Set-Shortcuts([string]$Exe) {
       Write-Ok ("Start Menu shortcut: " + $p)
     }
   }
+  Refresh-ShellIcons
 }
 
 function Remove-StockShortcuts {
@@ -518,7 +567,9 @@ $downloadTemp = $null
 try {
   $src = Resolve-Source
   $downloadTemp = $src.Temp
+  Stop-Tray
   Copy-AppFiles -SrcRoot $src.Root -SrcApp $src.App -Dst $InstallDir
+  Build-Tray -Dst $InstallDir
   $nodeExe = Ensure-Node -Dst $InstallDir
   $crealityExe = Find-CrealityExe -Dst $InstallDir
   if ($crealityExe) { Write-Info ("Creality Print: " + $crealityExe) }
@@ -546,6 +597,10 @@ try {
     else { Write-Warn2 "bridge did not respond on /health - check logs\bridge.log"; throw "bridge failed to start" }
   } else {
     Write-Info "bridge restart skipped (-SkipBridgeRestart)"
+  }
+
+  if (Get-Process CrealityPrint -ErrorAction SilentlyContinue) {
+    Start-Tray -Dst $InstallDir -Exe $crealityExe
   }
 
   Write-Host ""
